@@ -3,8 +3,9 @@
 
 Usage:
   build.bat                                # default host 192.168.0.106:8090
-  build.bat 192.168.0.106:8090             # positional host
-  build.bat --host 192.168.0.106:8090
+  build.bat 192.168.0.106:8090             # LAN host:port
+  build.bat shy-bird.playit.gg:12345       # playit.gg TCP tunnel address
+  build.bat https://myapp.onrender.com     # hosted HTTPS domain
   build.bat --fresh --apk path\\to\\stock.apk   # re-decode from stock Katana APK
 
 Steps (all idempotent; re-decodes only if the tree is missing or --fresh):
@@ -94,7 +95,7 @@ def sanitize_resources(decoded):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("host_pos", nargs="?", help="host:port the app will talk to")
+    ap.add_argument("host_pos", nargs="?", help="host[:port] or http(s)://host[:port]")
     ap.add_argument("--host", default=DEFAULT_HOST)
     ap.add_argument("--apk", default="", help="stock Katana APK for --fresh decode")
     ap.add_argument("--fresh", action="store_true", help="re-decode from stock APK")

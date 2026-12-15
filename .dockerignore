@@ -1,0 +1,11 @@
+apk/
+dex/
+work/
+re/
+tools/
+device/
+backend/media/
+backend/*.db
+backend/*.jsonl
+backend/*.log
+fb36-retro.apk

@@ -37,10 +37,11 @@ import java.net.URLEncoder;
 import java.util.UUID;
 
 public class RetroManagerActivity extends Activity {
-    private static final String HOST = "__FBHOST__";
-    private static final String BASE = "http://" + HOST;
+    private static final String DEFAULT_SERVER = "http://__FBHOST__";
+    private static final String PREFS = "retro_config";
     private static final int REQ_PICK = 1001;
 
+    private EditText serverUrl;
     private EditText message;
     private TextView status;
     private String pendingKind;
@@ -67,11 +68,23 @@ public class RetroManagerActivity extends Activity {
         title.setTypeface(null, Typeface.BOLD);
         root.addView(title);
 
-        TextView server = new TextView(this);
-        server.setText(BASE);
-        server.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        server.setTextColor(Color.parseColor("#606770"));
-        root.addView(server, lp());
+        TextView serverLabel = new TextView(this);
+        serverLabel.setText("Server URL (LAN IP, playit.gg tunnel or hosted domain)");
+        serverLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        serverLabel.setTextColor(Color.parseColor("#606770"));
+        root.addView(serverLabel, lp());
+
+        serverUrl = new EditText(this);
+        serverUrl.setSingleLine(true);
+        serverUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        serverUrl.setText(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("server_url", DEFAULT_SERVER));
+        serverUrl.setHint("http://host:port or https://domain");
+        serverUrl.setBackgroundColor(Color.WHITE);
+        serverUrl.setPadding(dp(10), dp(10), dp(10), dp(10));
+        serverUrl.setTextColor(Color.parseColor("#1c1e21"));
+        serverUrl.setHintTextColor(Color.parseColor("#90949c"));
+        root.addView(serverUrl, lp());
 
         message = new EditText(this);
         message.setHint("What's on your mind?");
@@ -151,6 +164,21 @@ public class RetroManagerActivity extends Activity {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    private String currentBase() {
+        String s = serverUrl.getText().toString().trim();
+        if (s.length() == 0) {
+            s = DEFAULT_SERVER;
+        }
+        if (!s.contains("://")) {
+            s = "http://" + s;
+        }
+        while (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("server_url", s).apply();
+        return s;
+    }
+
     private LinearLayout.LayoutParams lp() {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -222,6 +250,7 @@ public class RetroManagerActivity extends Activity {
             return;
         }
         log("Posting text...");
+        final String base = currentBase();
         new Thread(new Runnable() {
             public void run() {
                 try {
@@ -229,7 +258,7 @@ public class RetroManagerActivity extends Activity {
                     String body = "--" + bound + "\r\n"
                             + "Content-Disposition: form-data; name=\"message\"\r\n\r\n"
                             + m + "\r\n--" + bound + "--\r\n";
-                    String r = send("POST", "/3/feed",
+                    String r = send(base, "POST", "/3/feed",
                             "multipart/form-data; boundary=" + bound,
                             body.getBytes("UTF-8"), null, null);
                     log("Post text -> " + shorten(r));
@@ -270,10 +299,11 @@ public class RetroManagerActivity extends Activity {
         final String kind = pendingKind == null ? "photo" : pendingKind;
         final String name = displayName(uri, kind);
         final String caption = message.getText().toString().trim();
+        final String base = currentBase();
         log("Uploading " + kind + " " + name + " ...");
         new Thread(new Runnable() {
             public void run() {
-                uploadMedia(kind, name, uri, caption);
+                uploadMedia(base, kind, name, uri, caption);
             }
         }).start();
     }
@@ -333,7 +363,7 @@ public class RetroManagerActivity extends Activity {
         return out;
     }
 
-    private void uploadMedia(String kind, String name, Uri uri, String caption) {
+    private void uploadMedia(String base, String kind, String name, Uri uri, String caption) {
         File tmp = null;
         try {
             String safe = safeName(name);
@@ -360,7 +390,7 @@ public class RetroManagerActivity extends Activity {
                     + "Content-Type: " + mime + "\r\n\r\n").getBytes("UTF-8"));
             byte[] prefix = head.toByteArray();
             byte[] suffix = ("\r\n--" + bound + "--\r\n").getBytes("UTF-8");
-            String r = send("POST", endpoint, "multipart/form-data; boundary=" + bound,
+            String r = send(base, "POST", endpoint, "multipart/form-data; boundary=" + bound,
                     prefix, tmp, suffix);
             log("Upload " + kind + " -> " + shorten(r));
             if (r.startsWith("200")) {
@@ -394,10 +424,11 @@ public class RetroManagerActivity extends Activity {
 
     private void deleteAll(final String type, final String label) {
         log("Deleting " + label + " ...");
+        final String base = currentBase();
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    String r = send("POST",
+                    String r = send(base, "POST",
                             "/api/delete_all?type=" + URLEncoder.encode(type, "UTF-8"),
                             "application/x-www-form-urlencoded", new byte[0], null, null);
                     log("Delete " + label + " -> " + shorten(r));
@@ -408,9 +439,9 @@ public class RetroManagerActivity extends Activity {
         }).start();
     }
 
-    private String send(String method, String path, String contentType,
+    private String send(String base, String method, String path, String contentType,
                         byte[] body, File file, byte[] tail) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(BASE + path).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(15000);
         c.setReadTimeout(180000);

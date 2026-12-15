@@ -7,6 +7,11 @@ Storage: SQLite. Media: ./media, streamed with HTTP Range.
 Run:
   python server.py --host 0.0.0.0 --port 8090
   python server.py --port 8090 --public http://mydomain.example
+
+Works behind a tunnel or reverse proxy (playit.gg, Cloudflare Tunnel, nginx):
+X-Forwarded-Proto / X-Forwarded-Host / CF-Visitor are honored, or set --public
+(PUBLIC_BASE / FB36_PUBLIC_URL) to force the external base URL. PaaS style
+PORT and FB36_DATA_DIR env vars are supported.
 """
 
 import argparse
@@ -28,8 +33,10 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_FILE = os.path.join(APP_DIR, "fb.db")
-MEDIA_DIR = os.path.join(APP_DIR, "media")
+DATA_DIR = os.environ.get("FB36_DATA_DIR") or APP_DIR
+os.makedirs(DATA_DIR, exist_ok=True)
+DB_FILE = os.path.join(DATA_DIR, "fb.db")
+MEDIA_DIR = os.path.join(DATA_DIR, "media")
 LOG_FILE = os.path.join(APP_DIR, "requests.jsonl")
 GQL_LOG = os.path.join(APP_DIR, "graphql.jsonl")
 QUERIES_TSV = os.path.join(APP_DIR, "..", "re", "queries.tsv")
@@ -333,8 +340,19 @@ def find_post_in_params(params, qparams):
 def base_url(handler):
     if PUBLIC_BASE:
         return PUBLIC_BASE
-    host = handler.headers.get("Host") or f"{handler.server.server_address[0]}:{handler.server.server_address[1]}"
-    return "http://" + host
+    hdrs = handler.headers
+    host = (hdrs.get("X-Forwarded-Host", "").split(",")[0].strip()
+            or hdrs.get("Host")
+            or f"{handler.server.server_address[0]}:{handler.server.server_address[1]}")
+    proto = hdrs.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+    if not proto:
+        if hdrs.get("X-Forwarded-Ssl", "").lower() == "on" or '"https"' in hdrs.get("CF-Visitor", ""):
+            proto = "https"
+        else:
+            proto = "http"
+    if proto not in ("http", "https"):
+        proto = "http"
+    return f"{proto}://{host}"
 
 
 def media_url(handler, name):
@@ -1819,13 +1837,17 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     global PUBLIC_BASE
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="0.0.0.0")
-    ap.add_argument("--port", type=int, default=8090)
+    ap.add_argument("--host", default=os.environ.get("FB36_HOST", "0.0.0.0"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8090")))
     ap.add_argument("--public", default="", help="external base URL used in media links")
     args = ap.parse_args()
 
     os.makedirs(MEDIA_DIR, exist_ok=True)
-    PUBLIC_BASE = (args.public or os.environ.get("PUBLIC_BASE", "")).rstrip("/")
+    public = (args.public or os.environ.get("PUBLIC_BASE")
+              or os.environ.get("FB36_PUBLIC_URL") or "").strip().rstrip("/")
+    if public and "://" not in public:
+        public = "http://" + public
+    PUBLIC_BASE = public
     db()
     load_query_names()
 

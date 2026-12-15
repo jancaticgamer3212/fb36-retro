@@ -6,6 +6,7 @@ placeholder, zipalign and sign with a v1+v2 key.
 
 Usage:
   python tools/build_apk.py --host 192.168.0.106:8090
+  python tools/build_apk.py --host https://myapp.example.com
 
 Normally run through tools/build_all.py (or build.bat), which also decodes and
 patches a fresh tree and installs the Retro Post manager activity first.
@@ -52,30 +53,57 @@ def smali_files(decoded):
     return files
 
 
-def set_host(decoded, host):
+LAST_HOST = ""
+LAST_SCHEME = "http"
+
+
+def parse_target(target):
+    t = target.strip().rstrip("/")
+    scheme = "http"
+    if "://" in t:
+        scheme, t = t.split("://", 1)
+        scheme = scheme.lower()
+    if "/" in t:
+        t = t.split("/", 1)[0]
+    if scheme not in ("http", "https"):
+        sys.exit(f"unsupported scheme {scheme!r} (use http or https)")
+    if not t or not re.match(r"^[A-Za-z0-9._-]+(?::\d+)?$", t):
+        sys.exit(f"bad host {target!r} (want host[:port] or http(s)://host[:port])")
+    return scheme, t
+
+
+def set_host(decoded, scheme, host):
+    global LAST_HOST, LAST_SCHEME
+    url = f"{scheme}://{host}"
     for rel in smali_files(decoded):
         path = os.path.join(decoded, *rel.split("/"))
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         if TOKEN in text:
+            text = re.sub(r"https?://__FBHOST__", lambda m: url, text)
             text = text.replace(TOKEN, host)
         elif LAST_HOST and LAST_HOST in text:
+            text = re.sub(r"https?://" + re.escape(LAST_HOST), lambda m: url, text)
             text = text.replace(LAST_HOST, host)
-        elif 'http://' in text:
-            text = re.sub(r'http://[^/"]+', 'http://' + host, text)
+        elif "http://" in text or "https://" in text:
+            text = re.sub(r"https?://[^/\"]+", lambda m: url, text)
         elif rel in FILES:
             sys.exit(f"host placeholder missing in {rel}")
         with open(path, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
+    LAST_HOST, LAST_SCHEME = host, scheme
 
 
-def restore_token(decoded, host):
+def restore_token(decoded, scheme, host):
+    url = f"{scheme}://{host}"
     for rel in smali_files(decoded):
         path = os.path.join(decoded, *rel.split("/"))
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
+        text = text.replace(url, "http://" + TOKEN)
+        text = text.replace(host, TOKEN)
         with open(path, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text.replace(host, TOKEN))
+            fh.write(text)
 
 
 def version_key(name):
@@ -117,13 +145,13 @@ def ensure_keystore():
 
 
 def main():
-    global LAST_HOST
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="192.168.0.106:8090", help="host:port the app will talk to")
+    ap.add_argument("--host", default="192.168.0.106:8090",
+                    help="host[:port] or http(s)://host[:port] the app will talk to")
     ap.add_argument("--src", default=DECODED, help="decoded tree to build")
     ap.add_argument("--out", default=os.path.join(ROOT, "fb36-retro.apk"))
     args = ap.parse_args()
-    LAST_HOST = args.host
+    scheme, host = parse_target(args.host)
     decoded = os.path.abspath(args.src)
     out = os.path.abspath(args.out)
 
@@ -131,14 +159,14 @@ def main():
     aligned = os.path.join(BUILD_DIR, "fb36-aligned.apk")
     os.makedirs(BUILD_DIR, exist_ok=True)
 
-    set_host(decoded, args.host)
+    set_host(decoded, scheme, host)
     try:
         # always rebuild dex from smali; the incremental cache can keep a
         # half-written classes*.dex after an interrupted build
         shutil.rmtree(os.path.join(decoded, "build"), ignore_errors=True)
         run(["java", "-Xmx2g", "-jar", APKTOOL, "b", decoded, "-o", unsigned])
     finally:
-        restore_token(decoded, args.host)
+        restore_token(decoded, scheme, host)
 
     build_tools = find_build_tools()
     zipalign = os.path.join(build_tools, "zipalign.exe")
@@ -158,10 +186,8 @@ def main():
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     size = os.path.getsize(out)
-    print(f"\nAPK: {out}\nsize: {size:,} bytes\nsha256: {h.hexdigest()}\nhost: {args.host}")
+    print(f"\nAPK: {out}\nsize: {size:,} bytes\nsha256: {h.hexdigest()}\nhost: {scheme}://{host}")
 
-
-LAST_HOST = ""
 
 if __name__ == "__main__":
     sys.exit(main())

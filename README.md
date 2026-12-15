@@ -5,7 +5,12 @@ self-hosted retro backend, plus a 2015-style desktop web client at `/`.
 
 The phone app has no real Facebook data attached to it: login, feed, posting
 (text/photo/video), likes, comments and video playback all go to the local
-backend. The patched APK points at `http://<your-host>:8090`.
+backend. The patched APK points at `http://<your-host>:8090` (or an
+`https://` domain if built that way).
+
+Quick start: `python backend/server.py --port 8090`, then `build.bat <host>:8090`
+in this folder, install `fb36-retro.apk`, and open `http://<host>:8090/` on the
+PC. Details below.
 
 ## What works
 
@@ -25,7 +30,26 @@ backend. The patched APK points at `http://<your-host>:8090`.
 - In-app "Retro" button (floating, bottom-right of the main tabs) opens a
   separate **Retro Post** activity for posting text/photo/video directly to the
   backend and deleting all videos/photos/text/everything. The activity is also
-  registered as a "Retro Post" launcher icon as a fallback.
+  registered as a "Retro Post" launcher icon as a fallback. Its **Server URL**
+  field is editable and saved on the device, so the same APK can post/delete
+  against a LAN address, a playit.gg tunnel, or a hosted domain without a
+  rebuild (the main Facebook UI still uses the address baked in at build time).
+
+## Using the app (phone)
+
+1. Start the backend on your PC (or host it, see below):
+   `python server.py --host 0.0.0.0 --port 8090`
+2. Build the APK for the address the phone can reach:
+   `build.bat 192.168.0.106:8090` -> `fb36-retro.apk`
+3. Install `fb36-retro.apk` on the phone and open it (uninstall any earlier
+   build first if the signature/host changed).
+4. Login with any email + password (creates a local user on the backend; no
+   Meta credentials).
+5. Feed/likes/comments/video work in the app. Tap the floating **Retro** button
+   (or the **Retro Post** launcher icon) to post text/photo/video or delete all
+   videos/photos/text/everything. The **Server URL** box at the top of Retro Post
+   can be changed at any time to point at another server.
+6. On the PC, open `http://<host>:8090/` for the 2015-style desktop web client.
 
 ## Layout
 
@@ -33,6 +57,7 @@ backend. The patched APK points at `http://<your-host>:8090`.
 backend/server.py        single-file threaded HTTP backend (stdlib only)
 backend/web/index.html   2015-style web page template
 build.bat                one-command APK build (wraps tools/build_all.py)
+Dockerfile               24/7 backend container (state in /data)
 tools/build_all.py       one-shot build: decode, patch, manager, sign
 tools/build_apk.py       apktool build + zipalign + sign for a given host:port
 tools/build_manager.py   compile the Retro Post activity and wire it in
@@ -58,11 +83,83 @@ python server.py --host 0.0.0.0 --port 8090
 ```
 
 Optional: `--public http://your.domain:8090` forces the base URL used in
-payloads instead of deriving it from the request Host header.
+payloads instead of deriving it from the request Host header. The backend also
+honors `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-Ssl` and
+`CF-Visitor` from reverse proxies/tunnels, plus these environment variables:
+
+- `PORT` - listen port (default 8090), for PaaS/containers
+- `FB36_HOST` - bind address (default `0.0.0.0`)
+- `PUBLIC_BASE` or `FB36_PUBLIC_URL` - same as `--public`
+- `FB36_DATA_DIR` - where `fb.db` and `media/` live (default: `backend/`)
 
 State lives in `backend/fb.db` (SQLite) and `backend/media/`; both are created
 on first run. Requests are logged to `backend/requests.jsonl`,
 `backend/graphql.jsonl`, `backend/variants.jsonl`.
+
+## Remote access / 24-7 hosting
+
+### Option A: playit.gg tunnel from your PC (easiest)
+
+The 2015 app speaks plain HTTP, so a TCP tunnel works with zero TLS setup.
+
+1. Install the playit.gg agent on the PC running the backend and claim it at
+   playit.gg. Create a **TCP** tunnel: local address `127.0.0.1`, local port
+   `8090`. playit shows a public address such as `shy-bird.playit.gg:12345`.
+2. Start the backend (the Host header from requests already carries the public
+   address; `--public` is optional but makes media links explicit):
+   `python server.py --host 0.0.0.0 --port 8090 --public http://shy-bird.playit.gg:12345`
+3. Web UI: `http://shy-bird.playit.gg:12345/`
+4. Phone app: rebuild for the tunnel address once with
+   `build.bat shy-bird.playit.gg:12345`. The whole app (login/feed) then works
+   from anywhere, even on mobile data. For an already-installed APK, posting and
+   deleting still work over the tunnel by opening **Retro Post** and changing
+   **Server URL** to `http://shy-bird.playit.gg:12345`.
+
+The PC must stay on while the tunnel is used. If you create a playit HTTP
+tunnel (HTTPS address), build with `build.bat https://your-address` instead.
+
+### Option B: Cloudflare Tunnel / HTTPS reverse proxy
+
+Any reverse proxy works: requests carrying `X-Forwarded-Proto: https` and
+`X-Forwarded-Host` produce correct media/story URLs automatically. Example
+quick tunnel (no account):
+
+```bat
+cloudflared tunnel --url http://localhost:8090
+```
+
+It prints an `https://xxxx.trycloudflare.com` URL; build the APK with
+`build.bat https://xxxx.trycloudflare.com`. Note: the phone must trust the
+HTTPS certificate; old Android 7.0 builds may not trust Let's Encrypt roots, so
+plain HTTP (Option A or a VPS on port 8090) is the safest for the 2015 app.
+
+### Option C: 24/7 without your PC
+
+Docker is included (`Dockerfile` in this folder). State is stored in `/data`
+via `FB36_DATA_DIR`, so mount a volume there to keep posts/media across
+restarts:
+
+```bat
+docker build -t fb36-retro .
+docker run -d --name fb36 --restart unless-stopped -p 8090:8090 -v fb36-data:/data fb36-retro
+```
+
+For any server that gives you a public hostname (VPS, Oracle Cloud Always Free
+ARM instance, Render/Railway/Fly.io/Koyeb with a persistent disk):
+
+- Run the container or `python3 server.py --port 80` (or 8090) behind Caddy/nginx.
+- Set `PUBLIC_BASE=https://your.domain` if the proxy rewrites the Host header.
+- On a plain VPS with systemd, run
+  `python3 server.py --host 0.0.0.0 --port 8090 --public http://<server-ip>:8090`
+  and open port 8090 in the firewall/security list; then `build.bat <server-ip>:8090`.
+- Free PaaS tiers often sleep after idle time and/or wipe the filesystem on
+  restart (SQLite DB + media are lost) unless you attach a persistent disk. For
+  friends to use it 24/7 reliably, use a small VPS/free-tier VM, or keep the
+  PC + playit.gg tunnel running.
+
+**InfinityFree / free PHP shared hosting**: not usable for this backend. That
+kind of hosting only runs PHP + MySQL scripts on their web servers; it cannot
+run this Python HTTP server, SQLite, or long-lived routes. Use Option A or C.
 
 ### HTTP API used by the web client / phone
 
@@ -93,9 +190,10 @@ App requests without a token are attributed to the first local user.
 command from this folder (cmd.exe):
 
 ```bat
-build.bat                          :: uses default host 192.168.0.106:8090
-build.bat 192.168.0.106:8090       :: or pass host:port positionally
-build.bat --host 192.168.0.106:8090
+build.bat                               :: default LAN host 192.168.0.106:8090
+build.bat 192.168.0.106:8090            :: or pass host:port positionally
+build.bat shy-bird.playit.gg:12345      :: playit.gg TCP tunnel address
+build.bat https://myapp.onrender.com    :: hosted HTTPS domain (builds https:// URLs)
 ```
 
 The script runs everything and is safe to re-run: decode the stock APK into
