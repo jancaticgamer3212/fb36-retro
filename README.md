@@ -39,8 +39,10 @@ PC. Details below.
 
 1. Start the backend on your PC (or host it, see below):
    `python server.py --host 0.0.0.0 --port 8090`
-2. Build the APK for the address the phone can reach:
-   `build.bat 192.168.0.106:8090` -> `fb36-retro.apk`
+2. Build the APK for the address the phone can reach: run `build.bat` with no
+   arguments (it auto-detects this PC's current LAN IP and builds for
+   `http://<pc-ip>:8090`), or pass one explicitly:
+   `build.bat 192.168.100.116:8090` -> `fb36-retro.apk`
 3. Install `fb36-retro.apk` on the phone and open it (uninstall any earlier
    build first if the signature/host changed).
 4. Log in — any email + any password creates a local account automatically
@@ -51,6 +53,13 @@ PC. Details below.
    videos/photos/text/everything. The **Server URL** box at the top of Retro Post
    can be changed at any time to point at another server.
 6. On the PC, open `http://<host>:8090/` for the 2015-style desktop web client.
+
+If the login screen spins forever (and nothing shows up in the backend log), the
+phone cannot reach the server baked into the APK. Check first that the PC's LAN
+IP didn't change: open `http://<pc-ip>:8090/` in the phone's browser, and if it
+doesn't load, rebuild with `build.bat` (auto-detects the current IP) and install
+the new APK. Also make sure the phone is on the same Wi-Fi/network and that the
+backend was started with `--host 0.0.0.0`.
 
 ## Creating an account
 
@@ -223,8 +232,8 @@ App requests without a token are attributed to the first local user.
 command from this folder (cmd.exe):
 
 ```bat
-build.bat                               :: default LAN host 192.168.0.106:8090
-build.bat 192.168.0.106:8090            :: or pass host:port positionally
+build.bat                               :: auto-detects this PC's LAN IP:8090
+build.bat 192.168.100.116:8090          :: or pass host:port explicitly
 build.bat shy-bird.playit.gg:12345      :: playit.gg TCP tunnel address
 build.bat https://myapp.onrender.com    :: hosted HTTPS domain (builds https:// URLs)
 ```

@@ -146,3 +146,26 @@ def java_cmd():
 
 def keytool_cmd():
     return _jdk_bin("keytool") or "keytool"
+
+
+def lan_ip():
+    """Best-effort primary LAN IPv4 address of this PC (no packets are sent)."""
+    import socket
+    candidates = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("8.8.8.8", 80))
+            candidates.append(s.getsockname()[0])
+        finally:
+            s.close()
+    except OSError:
+        pass
+    try:
+        candidates += socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        pass
+    for ip in candidates:
+        if ip and not ip.startswith(("127.", "169.254.", "0.")):
+            return ip
+    return "127.0.0.1"

@@ -122,11 +122,14 @@ def ensure_keystore():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="192.168.0.106:8090",
-                    help="host[:port] or http(s)://host[:port] the app will talk to")
+    ap.add_argument("--host", default="",
+                    help="host[:port] or http(s)://host[:port] the app will talk to "
+                         "(default: this PC's LAN IP:8090)")
     ap.add_argument("--src", default=DECODED, help="decoded tree to build")
     ap.add_argument("--out", default=os.path.join(ROOT, "fb36-retro.apk"))
     args = ap.parse_args()
+    if not args.host:
+        args.host = f"{toolpaths.lan_ip()}:8090"
     scheme, host = parse_target(args.host)
     decoded = os.path.abspath(args.src)
     out = os.path.abspath(args.out)
