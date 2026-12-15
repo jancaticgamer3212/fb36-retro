@@ -26,3 +26,6 @@ tools/ffmpeg/
 
 # decompiled reference material (not redistributed)
 re/
+
+# python bytecode
+__pycache__/
