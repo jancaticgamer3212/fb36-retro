@@ -22,15 +22,24 @@ backend. The patched APK points at `http://<your-host>:8090`.
 - Web client (`/`) skinned as the 2015 desktop home page: blue bar, left rail,
   feed column, composer, chat panel, likes.
 - Delete API for posts (single and by category).
+- In-app "Retro" button (floating, bottom-right of the main tabs) opens a
+  separate **Retro Post** activity for posting text/photo/video directly to the
+  backend and deleting all videos/photos/text/everything. The activity is also
+  registered as a "Retro Post" launcher icon as a fallback.
 
 ## Layout
 
 ```
 backend/server.py        single-file threaded HTTP backend (stdlib only)
 backend/web/index.html   2015-style web page template
-tools/build_apk.py       rebuild the patched APK for a given host:port
+build.bat                one-command APK build (wraps tools/build_all.py)
+tools/build_all.py       one-shot build: decode, patch, manager, sign
+tools/build_apk.py       apktool build + zipalign + sign for a given host:port
+tools/build_manager.py   compile the Retro Post activity and wire it in
 tools/patch_hosts.py     rewrite API hosts in a decoded Katana tree
+tools/patch_smali.py     MQTT no-op smali patch
 tools/rename_package.py  retarget manifest to com.fbretro.katana
+tools/manager/java/      sources for RetroManagerActivity + RetroOverlay
 tools/fb36.keystore      dev signing key (pass: fb36retro, alias: fb36)
 device/capture.sh        logcat capture helper
 device/unpin.js          certificate-pinning bypass script
@@ -80,19 +89,38 @@ App requests without a token are attributed to the first local user.
 
 ## Rebuilding the APK
 
-`fb36-retro.apk` is a release asset, not part of git history. To rebuild:
+`fb36-retro.apk` is a release asset, not part of git history. Rebuild with one
+command from this folder (cmd.exe):
 
-1. Decode the original Katana 36 APK with apktool into `work/decoded_retro`.
-2. `python tools/patch_hosts.py work/decoded_retro`
-3. `python tools/rename_package.py work/decoded_retro`
-4. Apply the smali patches in `work/decoded_retro`:
-   - `smali_classes3/com/facebook/push/mqtt/service/MqttConnectionManager.smali`:
-     make `p()` return void (stops the MQTT no-auth "Session Expired" loop).
-5. `python tools/build_apk.py --host <pc-ip>:8090 --src work/decoded_retro`
+```bat
+build.bat                          :: uses default host 192.168.0.106:8090
+build.bat 192.168.0.106:8090       :: or pass host:port positionally
+build.bat --host 192.168.0.106:8090
+```
 
-Requirements: JDK 17+, `tools/apktool.jar`, Android SDK build-tools 35.0.0
-(`zipalign` + `apksigner`), and the proxy/response fixes that live in the
-decoded tree. The build signs with `tools/fb36.keystore` (v1+v2).
+The script runs everything and is safe to re-run: decode the stock APK into
+`work/decoded_retro` when missing, patch hosts to `http://__FBHOST__/...`,
+rename the package to `com.fbretro.katana`, stub MQTT (`p()` -> return-void),
+compile the Retro Post activity with javac + d8 + baksmali, inject the overlay
+hook, then build, zipalign, sign and verify `fb36-retro.apk`.
+
+Fresh rebuild from the original Katana APK:
+
+```bat
+build.bat --fresh --apk C:\path\to\com.facebook.katana-36.0.0.0.20-minAPI21.apk
+```
+
+(Without `--apk`, `--fresh` zips the loose stock files in `apk/` and decodes
+that.) Requirements: JDK 17+ (or a JDK with `-source 8`), `tools/apktool.jar`,
+Android SDK build-tools with `zipalign`/`apksigner` (auto-detected under
+`ANDROID_HOME`, `C:\Android\Sdk` or `%LOCALAPPDATA%\Android\Sdk`), plus
+`platforms/android-*/android.jar` and `build-tools/*/lib/d8.jar` for the
+manager activity. The build signs with `tools/fb36.keystore` (v1+v2).
+
+Note on dex headroom: `smali_classes2` (classes2.dex) sits exactly at the
+65,536 method-reference limit, so new code lives in `smali_classes9` and the
+App hook is placed in `DelegatingApplication.onCreate` (classes.dex), which has
+plenty of room.
 
 ## Notes / limitations
 
