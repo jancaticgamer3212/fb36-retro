@@ -43,13 +43,46 @@ PC. Details below.
    `build.bat 192.168.0.106:8090` -> `fb36-retro.apk`
 3. Install `fb36-retro.apk` on the phone and open it (uninstall any earlier
    build first if the signature/host changed).
-4. Login with any email + password (creates a local user on the backend; no
-   Meta credentials).
+4. Log in — any email + any password creates a local account automatically
+   (see [Creating an account](#creating-an-account); no Meta/Facebook signup
+   or credentials are involved).
 5. Feed/likes/comments/video work in the app. Tap the floating **Retro** button
    (or the **Retro Post** launcher icon) to post text/photo/video or delete all
    videos/photos/text/everything. The **Server URL** box at the top of Retro Post
    can be changed at any time to point at another server.
 6. On the PC, open `http://<host>:8090/` for the 2015-style desktop web client.
+
+## Creating an account
+
+Accounts are local rows in `backend/fb.db`; there is no external signup page or
+email verification. The backend creates them on demand:
+
+- **From the phone app (normal way)**: on the login screen type any email
+  (e.g. `you@example.com`) and any password, then tap **Log In**. If no account
+  with that email exists yet, the backend creates it on the spot and logs you
+  in. The app's **Create New Account / Sign Up** flow works too: the first
+  login after signing up sets the password for that email. Use the same
+  email + password when logging back in — once an account has a password, a
+  different password is rejected with "Invalid email or password". The display
+  name defaults to the part before `@` with dots/underscores turned into spaces
+  (`john.doe@example.com` -> "John Doe").
+- **From the web client**: no login needed. The **Posting as** box in the
+  composer creates/reuses a local user from the name you type (saved as
+  `<name>@retro.local`), so just type a name and post.
+- **Pre-create with the register endpoint** (optional, e.g. to set a display
+  name first), then log in once from the app:
+
+  ```bat
+  curl -s -X POST "http://192.168.0.106:8090/method/user.register?email=jane@example.com&firstname=Jane&lastname=Doe"
+  ```
+
+  Or create the account directly with a login request:
+
+  ```bat
+  curl -s -X POST "http://192.168.0.106:8090/method/auth.login" -d "email=jane@example.com&password=secret123"
+  ```
+
+The account list can be seen at `http://<host>:8090/api/state` (`users` array).
 
 ## Layout
 
