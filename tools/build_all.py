@@ -25,6 +25,10 @@ import sys
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import toolpaths  # noqa: E402
+
 ROOT = os.path.dirname(HERE)
 WORK = os.path.join(ROOT, "work")
 DECODED = os.path.join(WORK, "decoded_retro")
@@ -64,7 +68,7 @@ def decode_stock(decoded, apk_arg):
         sys.exit("fresh decode needs --apk path\\to\\stock-katana.apk")
     if os.path.isdir(decoded):
         shutil.rmtree(decoded)
-    run(["java", "-Xmx2g", "-jar", APKTOOL, "d", stock, "-o", decoded, "-f"])
+    run([toolpaths.java_cmd(), "-Xmx2g", "-jar", APKTOOL, "d", stock, "-o", decoded, "-f"])
     sanitize_resources(decoded)
 
 

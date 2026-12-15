@@ -210,10 +210,23 @@ build.bat --fresh --apk C:\path\to\com.facebook.katana-36.0.0.0.20-minAPI21.apk
 
 (Without `--apk`, `--fresh` zips the loose stock files in `apk/` and decodes
 that.) Requirements: JDK 17+ (or a JDK with `-source 8`), `tools/apktool.jar`,
-Android SDK build-tools with `zipalign`/`apksigner` (auto-detected under
-`ANDROID_HOME`, `C:\Android\Sdk` or `%LOCALAPPDATA%\Android\Sdk`), plus
+Android SDK build-tools with `zipalign`/`apksigner`, plus
 `platforms/android-*/android.jar` and `build-tools/*/lib/d8.jar` for the
 manager activity. The build signs with `tools/fb36.keystore` (v1+v2).
+
+All build paths are relative to the folder you cloned/downloaded the repo
+into; nothing points at a fixed user directory. Tools are found automatically:
+
+- **Android SDK**: `ANDROID_HOME` / `ANDROID_SDK_ROOT`, then `adb` on `PATH`,
+  then the standard SDK locations (`%LOCALAPPDATA%\Android\Sdk` on Windows,
+  `~/Library/Android/sdk` on macOS, `~/Android/Sdk` and `/opt/android-sdk` on
+  Linux, `C:\Android\Sdk` as an extra Windows fallback).
+- **JDK**: `JAVA_HOME`, then `javac`/`java` on `PATH`, then standard install
+  folders (Eclipse Adoptium/Temurin, Oracle JDK, Microsoft, Zulu, Liberica,
+  `/usr/lib/jvm`, and the JDK bundled with Android Studio).
+
+If a tool isn't found, install JDK 17+ and the Android SDK command-line
+build-tools/platform, or set `JAVA_HOME` and `ANDROID_HOME`.
 
 Note on dex headroom: `smali_classes2` (classes2.dex) sits exactly at the
 65,536 method-reference limit, so new code lives in `smali_classes9` and the

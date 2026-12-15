@@ -12,7 +12,6 @@ Normally run through tools/build_all.py (or build.bat), which also decodes and
 patches a fresh tree and installs the Retro Post manager activity first.
 """
 import argparse
-import glob
 import hashlib
 import os
 import re
@@ -21,6 +20,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import toolpaths  # noqa: E402
+
 ROOT = os.path.dirname(HERE)
 DECODED = os.path.join(ROOT, "work", "decoded_retro")
 APKTOOL = os.path.join(HERE, "apktool.jar")
@@ -106,38 +109,11 @@ def restore_token(decoded, scheme, host):
             fh.write(text)
 
 
-def version_key(name):
-    parts = re.findall(r"\d+", name)
-    return tuple(int(p) for p in parts) if parts else (0,)
-
-
-def find_build_tools():
-    roots = []
-    for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
-        if os.environ.get(env):
-            roots.append(os.environ[env])
-    roots.append(r"C:\Android\Sdk")
-    local = os.environ.get("LOCALAPPDATA")
-    if local:
-        roots.append(os.path.join(local, "Android", "Sdk"))
-    found = []
-    for root in roots:
-        if os.path.isdir(os.path.join(root, "build-tools")):
-            found += glob.glob(os.path.join(root, "build-tools", "*"))
-    usable = [d for d in found
-              if os.path.isfile(os.path.join(d, "zipalign.exe"))
-              and os.path.isfile(os.path.join(d, "apksigner.bat"))]
-    if not usable:
-        sys.exit("Android SDK build-tools with zipalign/apksigner not found")
-    usable.sort(key=lambda p: version_key(os.path.basename(p)))
-    return usable[-1]
-
-
 def ensure_keystore():
     if os.path.isfile(KEYSTORE):
         return
     run([
-        "keytool", "-genkeypair", "-keystore", KEYSTORE, "-alias", ALIAS,
+        toolpaths.keytool_cmd(), "-genkeypair", "-keystore", KEYSTORE, "-alias", ALIAS,
         "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
         "-storepass", PASS, "-keypass", PASS,
         "-dname", "CN=Retro FB, OU=fb36, O=fb36, L=, S=, C=US",
@@ -164,13 +140,14 @@ def main():
         # always rebuild dex from smali; the incremental cache can keep a
         # half-written classes*.dex after an interrupted build
         shutil.rmtree(os.path.join(decoded, "build"), ignore_errors=True)
-        run(["java", "-Xmx2g", "-jar", APKTOOL, "b", decoded, "-o", unsigned])
+        run([toolpaths.java_cmd(), "-Xmx2g", "-jar", APKTOOL, "b", decoded, "-o", unsigned])
     finally:
         restore_token(decoded, scheme, host)
 
-    build_tools = find_build_tools()
-    zipalign = os.path.join(build_tools, "zipalign.exe")
-    apksigner = os.path.join(build_tools, "apksigner.bat")
+    build_tools = toolpaths.find_build_tools()
+    exe = ".exe" if os.name == "nt" else ""
+    zipalign = os.path.join(build_tools, "zipalign" + exe)
+    apksigner = os.path.join(build_tools, "apksigner.bat" if os.name == "nt" else "apksigner")
     run([zipalign, "-f", "-p", "4", unsigned, aligned])
     ensure_keystore()
     run([

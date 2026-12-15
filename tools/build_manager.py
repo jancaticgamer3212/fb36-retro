@@ -4,9 +4,9 @@
 Usage: build_manager.py [decoded_dir]
 
 Compiles tools/manager/java -> smali (javac -> d8 -> baksmali via apktool.jar),
-installs it into smali_classes2/com/fbretro/manager, registers the activity in
-AndroidManifest.xml and hooks the floating "Retro" button into
-FbMainTabActivity.onResume. Safe to re-run.
+installs it into smali_classes9/com/fbretro/manager, registers the activity in
+AndroidManifest.xml and hooks the floating "Retro" button from
+DelegatingApplication.onCreate. Safe to re-run.
 """
 import glob
 import os
@@ -16,6 +16,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from toolpaths import find_android_jar, find_d8_jar, find_jdk  # noqa: E402
+
 ROOT = os.path.dirname(HERE)
 DEFAULT_DECODED = os.path.join(ROOT, "work", "decoded_retro")
 WORK = os.path.join(ROOT, "work", "manager")
@@ -33,69 +37,6 @@ OVERLAY_CALL = (
 def run(cmd, **kw):
     print("+", " ".join(str(c) for c in cmd))
     subprocess.run([str(c) for c in cmd], check=True, **kw)
-
-
-def sdk_roots():
-    roots = []
-    for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
-        v = os.environ.get(env)
-        if v:
-            roots.append(v)
-    roots.append(r"C:\Android\Sdk")
-    local = os.environ.get("LOCALAPPDATA")
-    if local:
-        roots.append(os.path.join(local, "Android", "Sdk"))
-    return [r for r in roots if os.path.isdir(r)]
-
-
-def version_key(name):
-    parts = re.findall(r"\d+", name)
-    return tuple(int(p) for p in parts) if parts else (0,)
-
-
-def find_android_jar():
-    candidates = []
-    for root in sdk_roots():
-        candidates += glob.glob(os.path.join(root, "platforms", "android-*", "android.jar"))
-    if not candidates:
-        sys.exit("Android platform android.jar not found (looked in ANDROID_HOME / C:\\Android\\Sdk / %LOCALAPPDATA%\\Android\\Sdk)")
-    candidates.sort(key=lambda p: version_key(os.path.basename(os.path.dirname(p))))
-    return candidates[-1]
-
-
-def find_d8_jar():
-    candidates = []
-    for root in sdk_roots():
-        candidates += glob.glob(os.path.join(root, "build-tools", "*", "lib", "d8.jar"))
-    if not candidates:
-        sys.exit("d8.jar not found in Android SDK build-tools")
-    candidates.sort(key=lambda p: version_key(p.split(os.sep)[-3]))
-    return candidates[-1]
-
-
-def find_jdk():
-    candidates = []
-    if os.environ.get("JAVA_HOME"):
-        candidates.append(os.environ["JAVA_HOME"])
-    for pattern in (
-        r"C:\Program Files\Eclipse Adoptium\jdk-17*",
-        r"C:\Program Files\Java\jdk-17*",
-        r"C:\Users\Jan\Android\jdk-17*",
-        r"C:\Program Files\Eclipse Adoptium\jdk-*",
-        r"C:\Program Files\Java\jdk-*",
-        r"C:\Users\Jan\Android\jdk-*",
-    ):
-        candidates += glob.glob(pattern)
-    for home in candidates:
-        javac = os.path.join(home, "bin", "javac.exe")
-        java = os.path.join(home, "bin", "java.exe")
-        if os.path.isfile(javac) and os.path.isfile(java):
-            return javac, java
-    javac = shutil.which("javac")
-    java = shutil.which("java")
-    if javac and java:
-        return javac, java
-    sys.exit("JDK not found: install JDK 17+ or set JAVA_HOME")
 
 
 def patch_manifest(decoded):
