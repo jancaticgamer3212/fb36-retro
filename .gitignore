@@ -1,0 +1,28 @@
+# runtime state / logs
+backend/fb.db
+backend/*.jsonl
+backend/*.log
+backend/*.err
+backend/*.out
+backend/__pycache__/
+backend/media/
+backend/server_v1.py.bak
+
+# original APK, decoded trees, build output
+apk/
+dex/
+work/
+fb36-retro.apk
+fb36-retro.apk.idsig
+adb
+
+# downloaded toolchains and binaries
+tools/apktool.jar
+tools/jadx/
+tools/jadx.zip
+tools/python/
+tools/python-embed.zip
+tools/ffmpeg/
+
+# decompiled reference material (not redistributed)
+re/

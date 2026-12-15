@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Facebook</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9eaed;
+    font: 12px/1.34 Helvetica, Arial, sans-serif;
+    color: #141823;
+  }
+  a { text-decoration: none; color: #3b5998; }
+  a:hover { text-decoration: underline; }
+
+  /* ---------- blue bar ---------- */
+  #bluebar {
+    background: #3b5998;
+    height: 42px;
+    min-width: 1000px;
+  }
+  .bar-inner {
+    width: 1000px;
+    margin: 0 auto;
+    height: 42px;
+    display: flex;
+    align-items: center;
+  }
+  .logo {
+    color: #fff;
+    font: 700 24px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    letter-spacing: -1.2px;
+    padding: 0 10px 0 0;
+    text-decoration: none;
+  }
+  .logo:hover { text-decoration: none; }
+  .search {
+    width: 320px;
+    height: 24px;
+    border: 1px solid #29447e;
+    border-radius: 3px;
+    background: #fff;
+    padding: 0 8px;
+    font: 13px Helvetica, Arial, sans-serif;
+    color: #555;
+    outline: none;
+  }
+  .search::placeholder { color: #999; }
+  .bar-nav {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    height: 42px;
+  }
+  .bar-nav .ic {
+    width: 48px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .bar-nav .ic:hover { background: #2f477a; }
+  .bar-nav .ic svg { display: block; }
+  .bar-nav .badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: #fa3e3e;
+    color: #fff;
+    border-radius: 9px;
+    min-width: 15px;
+    height: 15px;
+    font: 700 10px/15px Helvetica, Arial, sans-serif;
+    text-align: center;
+    padding: 0 3px;
+  }
+  .bar-nav .me {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #fff;
+    padding: 0 12px 0 10px;
+    height: 42px;
+    border-left: 1px solid #2f477a;
+    font: 700 12px Helvetica, Arial, sans-serif;
+  }
+  .bar-nav .me:hover { background: #2f477a; text-decoration: none; }
+  .bar-nav .me img {
+    width: 24px;
+    height: 24px;
+    border-radius: 2px;
+    display: block;
+  }
+
+  /* ---------- page columns ---------- */
+  .page {
+    width: 1000px;
+    margin: 12px auto 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: calc(100vh - 60px);
+  }
+  .left { width: 180px; flex: none; }
+  .feed { width: 500px; flex: none; }
+  .right { width: 296px; flex: none; }
+
+  /* ---------- left rail ---------- */
+  .side-group { margin: 0 0 14px 4px; }
+  .side-group h4 {
+    margin: 0 0 4px 4px;
+    font: 700 11px Helvetica, Arial, sans-serif;
+    color: #9197a3;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+  }
+  .side-link {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 6px;
+    border-radius: 3px;
+    color: #141823;
+    font: 700 12px Helvetica, Arial, sans-serif;
+  }
+  .side-link:hover { background: #dfe2e8; text-decoration: none; }
+  .side-link .sq {
+    width: 18px;
+    height: 18px;
+    background: #3b5998;
+    border-radius: 2px;
+    color: #fff;
+    text-align: center;
+    font: 700 11px/18px Helvetica, Arial, sans-serif;
+  }
+
+  /* ---------- composer ---------- */
+  .composer {
+    background: #fff;
+    border: 1px solid #dddfe2;
+    border-radius: 3px;
+    margin-bottom: 10px;
+    padding: 12px 12px 8px;
+  }
+  .composer-top { display: flex; gap: 8px; }
+  .av {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: block;
+    flex: none;
+  }
+  .composer textarea {
+    flex: 1;
+    border: 0;
+    outline: none;
+    resize: none;
+    min-height: 52px;
+    font: 14px/1.4 Helvetica, Arial, sans-serif;
+    color: #141823;
+    padding: 2px 0;
+  }
+  .composer textarea::placeholder { color: #9197a3; }
+  .composer-foot {
+    border-top: 1px solid #e9ebee;
+    margin-top: 8px;
+    padding-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .attach {
+    color: #4e69a2;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 6px;
+    border-radius: 3px;
+  }
+  .attach:hover { background: #f0f2f5; }
+  .attach input { display: none; }
+  .who {
+    margin-left: auto;
+    width: 130px;
+    border: 1px solid #ccd0d5;
+    border-radius: 3px;
+    padding: 4px 6px;
+    font: 12px Helvetica, Arial, sans-serif;
+    color: #141823;
+  }
+  .btn {
+    background: #4267b2;
+    border: 1px solid #4267b2;
+    color: #fff;
+    font: 700 12px Helvetica, Arial, sans-serif;
+    border-radius: 3px;
+    padding: 5px 18px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #365899; border-color: #365899; }
+
+  /* ---------- stories ---------- */
+  .story {
+    background: #fff;
+    border: 1px solid #dddfe2;
+    border-radius: 3px;
+    margin-bottom: 10px;
+  }
+  .story-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 12px 8px;
+  }
+  .story-head .who-col { min-width: 0; }
+  .author {
+    font: 700 14px Helvetica, Arial, sans-serif;
+    color: #141823;
+  }
+  .author:hover { text-decoration: underline; }
+  .when { color: #9197a3; font-size: 12px; }
+  .story-text {
+    padding: 0 12px 10px;
+    font: 14px/1.4 Helvetica, Arial, sans-serif;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .story .media img,
+  .story .media video {
+    display: block;
+    width: 100%;
+    max-height: 560px;
+    background: #000;
+  }
+  .stats {
+    padding: 8px 12px;
+    border-top: 1px solid #e9ebee;
+    color: #9197a3;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stats .thumbs {
+    display: inline-block;
+    width: 17px;
+    height: 16px;
+    background: #3b5998;
+    border-radius: 50%;
+    color: #fff;
+    text-align: center;
+    font-size: 10px;
+    line-height: 16px;
+  }
+  .actions {
+    display: flex;
+    border-top: 1px solid #e9ebee;
+    padding: 2px 8px;
+  }
+  .act {
+    flex: 1;
+    text-align: center;
+    padding: 7px 0;
+    color: #4e69a2;
+    font: 700 12px Helvetica, Arial, sans-serif;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .act:hover { background: #f0f2f5; text-decoration: none; }
+  .act.liked { color: #3b5998; }
+  .empty {
+    padding: 30px 16px;
+    text-align: center;
+    color: #9197a3;
+    font-size: 13px;
+  }
+
+  /* ---------- right rail ---------- */
+  .panel {
+    background: #fff;
+    border: 1px solid #dddfe2;
+    border-radius: 3px;
+    margin-bottom: 10px;
+  }
+  .panel h3 {
+    margin: 0;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e9ebee;
+    font: 700 12px Helvetica, Arial, sans-serif;
+    color: #4e5665;
+  }
+  .panel h3 span { color: #9197a3; font-weight: 400; }
+  .contact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    color: #141823;
+  }
+  .contact:hover { background: #f0f2f5; text-decoration: none; }
+  .contact .avs { width: 28px; height: 28px; border-radius: 50%; display: block; }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #42b72a;
+    flex: none;
+  }
+  .dot.off { background: #bdc3c7; }
+  .blogo {
+    padding: 10px;
+    text-align: center;
+    color: #9197a3;
+    background: #fff;
+    border: 1px solid #dddfe2;
+    border-radius: 3px;
+  }
+  .blogo b {
+    display: block;
+    color: #3b5998;
+    font: 700 22px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    letter-spacing: -1px;
+  }
+
+  footer {
+    width: 1000px;
+    margin: 18px auto 40px;
+    padding-top: 10px;
+    border-top: 1px solid #dddfe2;
+    color: #9197a3;
+    font-size: 11px;
+  }
+
+  @media (max-width: 1030px) {
+    #bluebar { min-width: 0; }
+    .bar-inner { width: auto; padding: 0 10px; }
+    .search { width: 240px; }
+    .page { width: auto; padding: 12px 10px 0; }
+    .right { display: none; }
+    .feed { flex: 1; max-width: 500px; }
+    footer { width: auto; margin: 18px 10px 40px; }
+  }
+  @media (max-width: 720px) {
+    .left { display: none; }
+    .feed { max-width: none; }
+    .bar-nav .me span { display: none; }
+    .composer .who { display: none; }
+    .bar-inner { gap: 6px; }
+    .search { flex: 1; width: auto; min-width: 70px; }
+    .bar-nav .ic { width: 38px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bluebar">
+  <div class="bar-inner">
+    <a class="logo" href="/">facebook</a>
+    <input class="search" type="text" placeholder="Search for people, places and things">
+    <nav class="bar-nav">
+      <a class="ic" href="/" title="Friend requests">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#fff" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 .5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5v1H2v-1zm14.7-4.6c2.6.7 4.3 2.3 4.3 4.1v1.5h-5V20c0-1.7-.5-3.2-1.4-4.4.7-.1 1.4-.2 2.1-.2z"/></svg>
+        <span class="badge">1</span>
+      </a>
+      <a class="ic" href="/" title="Messages">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 5.9L4.6 21l4.7-2.3c.9.2 1.8.3 2.7.3 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>
+      </a>
+      <a class="ic" href="/" title="Notifications">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#fff" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.7 9h-2.6c-.1-2.2-.7-4.2-1.6-5.6A8 8 0 0 1 18.7 11zM12 19.8c-1.1 0-2.4-1.9-2.9-4.8h5.8c-.5 2.9-1.8 4.8-2.9 4.8zM9.1 13c-.2-2.7.2-4.8 1.1-6.5.5-.8 1.2-1.3 1.8-1.3s1.3.5 1.8 1.3c.9 1.7 1.3 3.8 1.1 6.5H9.1zM9.5 5.4c-.9 1.4-1.5 3.4-1.6 5.6H5.3a8 8 0 0 1 4.2-5.6zM5.3 13h2.6c.1 2.2.7 4.2 1.6 5.6A8 8 0 0 1 5.3 13zm9.2 5.6c.9-1.4 1.5-3.4 1.6-5.6h2.6a8 8 0 0 1-4.2 5.6z"/></svg>
+      </a>
+      <a class="me" href="/"><img src="/avatar/__VIEWER_UID__.png" alt=""><span>__VIEWER__</span></a>
+    </nav>
+  </div>
+</div>
+
+<div class="page">
+  <aside class="left">
+    <div class="side-group">
+      <a class="side-link" href="/"><span class="sq">N</span>News Feed</a>
+      <a class="side-link" href="/"><span class="sq">M</span>Messages</a>
+    </div>
+    <div class="side-group">
+      <h4>Favorites</h4>
+      <a class="side-link" href="/"><span class="sq">V</span>Videos</a>
+      <a class="side-link" href="/"><span class="sq">P</span>Photos</a>
+    </div>
+    <div class="side-group">
+      <h4>Groups</h4>
+      <a class="side-link" href="/"><span class="sq">R</span>Retro Network</a>
+    </div>
+  </aside>
+
+  <main class="feed">
+    <div class="composer">
+      <form method="post" action="/web/post" enctype="multipart/form-data">
+        <div class="composer-top">
+          <img class="av" src="/avatar/__VIEWER_UID__.png" alt="">
+          <textarea name="message" placeholder="What's on your mind?"></textarea>
+        </div>
+        <div class="composer-foot">
+          <label class="attach">Photo/Video<input type="file" name="file" accept="image/*,video/*"></label>
+          <input class="who" type="text" name="name" value="__VIEWER__" title="Posting as">
+          <button class="btn" type="submit">Post</button>
+        </div>
+      </form>
+    </div>
+    __CARDS__
+  </main>
+
+  <aside class="right">
+    <div class="panel">
+      <h3>Chat <span>(online)</span></h3>
+      __CONTACTS__
+    </div>
+    <div class="blogo"><b>retrobook</b>self-hosted 2015 backend</div>
+  </aside>
+</div>
+
+<footer>Facebook &copy; 2015 &middot; retro network &middot; __COUNT__ posts</footer>
+
+<script>
+document.querySelectorAll('.act.like').forEach(function (b) {
+  b.onclick = function () {
+    fetch('/web/like', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'post=' + encodeURIComponent(b.dataset.id)
+    }).then(function () { location.reload(); });
+  };
+});
+</script>
+</body>
+</html>
